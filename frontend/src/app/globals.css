@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #000000;
+    color: #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+  
+  /* Select and inputs styling */
+  input, select, textarea {
+    background-color: #050505;
+    border: 1px solid #1E1E1E;
+    color: #ffffff;
+    font-family: ui-monospace, monospace;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #00FF66;
+    outline: none;
+    box-shadow: 0 0 5px rgba(0, 255, 102, 0.2);
+  }
+}
+
+/* Custom scrollbars for trading panels */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #030303;
+}
+::-webkit-scrollbar-thumb {
+  background: #1A1A1A;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #00FF66;
+}
+
+/* Glassmorphic Panel styles */
+.terminal-panel {
+  background: rgba(13, 13, 13, 0.85);
+  backdrop-filter: blur(8px);
+  border: 1px solid #1E1E1E;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.terminal-panel:hover {
+  border-color: rgba(0, 255, 102, 0.35);
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.05);
+}
+
+/* Active panel highlight border */
+.terminal-panel-active {
+  border-color: #00FF66 !important;
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.12) !important;
+}
+
+/* Glowing text utilities */
+.text-glow-green {
+  text-shadow: 0 0 8px rgba(0, 255, 102, 0.5);
+}
+.text-glow-red {
+  text-shadow: 0 0 8px rgba(255, 59, 48, 0.5);
+}
+
+/* Monospace alignment helper */
+.numeric-align {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scanline / terminal noise animations if desired */
+.terminal-scanline {
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,0),
+    rgba(255,255,255,0) 50%,
+    rgba(0, 255, 102, 0.04) 50%,
+    rgba(0, 255, 102, 0.04)
+  );
+  background-size: 100% 4px;
+}
