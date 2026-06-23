@@ -4,7 +4,34 @@ MarketMind AI is a full-stack, Multi-Agent Autonomous Investment & Trend Researc
 
 ---
 
-## System Architecture
+### 🌐 Live Production Links
+*   **Live Workstation (Frontend)**: [https://marketmind-ai-one.vercel.app](https://marketmind-ai-one.vercel.app)
+*   **API Service Engine (Backend)**: [https://marketmind-ai.onrender.com](https://marketmind-ai.onrender.com)
+*   **Database Cloud (MongoDB Atlas)**: Integrated & Synced
+
+---
+
+## 💡 Why It Was Created?
+
+In the financial world, institutional trading firms and hedge funds use premium software like Bloomberg Terminals (costing $24,000+ per year) to instantly aggregate technical indicators, financial statements, macro trends, and real-time news sentiment. 
+
+Retail investors, developers, and students are left to manually crawl dozens of websites, read through dry SEC filings, compute indicators like RSI/MACD, and score news articles by hand. 
+
+**MarketMind AI was created to bridge this gap.** It automates the entire equity research lifecycle by leveraging a swarm of parallel AI agents. It replicates the analytical power of a team of financial analysts and compiles their consensus into a premium terminal dashboard—democratizing institutional-grade research for everyone.
+
+---
+
+## ⚡ Why It Is Useful?
+
+*   **Consolidates Hours of Research into Seconds**: Instead of spending hours checking charts, news sentiment, and balance sheets, MarketMind AI orchestrates 5 specialized AI agents concurrently to compile a comprehensive, quantitative stock report in under 15 seconds.
+*   **Actionable Investment Scoring**: Computes an aggregate "Combined Intelligence Score" and a "System Confidence Index" based on mathematical heuristics and multi-dimensional analysis (Buy/Hold/Sell decision engine).
+*   **Generative AI Grounded in Facts (RAG)**: The built-in AI Assistant allows you to chat with historical research reports. By indexing reports into a local vector database (FAISS), the assistant answers queries using semantic search and cites specific report segments to prevent AI hallucinations.
+*   **Dynamic Visual Trading Grid**: A responsive, Bloomberg-like workstation featuring glowing green/red financial highlights, live Technical indicators charts, sector heatmaps, watchlists, and live console logging feeds streaming directly over WebSockets.
+*   **Zero-Dependency Local Fallback (Mock Mode)**: Runs seamlessly out-of-the-box using simulated price feeds and template commentaries if OpenAI API keys are not supplied.
+
+---
+
+## 🛠️ System Architecture
 
 ```mermaid
 graph TD
@@ -38,139 +65,67 @@ graph TD
 
 ---
 
-## Features
+## 🤖 The Multi-Agent Swarm
 
-- **Parallel Agent Graph**: Orchestrates 5 specialized analysis agents concurrently (News, Fundamentals, Technicals, Macro Trends, Risks) using LangGraph, synthesizes results, and spawns a 6th agent to write report briefs.
-- **Bloomberg Terminal UI**: Black background trading workstation with glowing green accents, animated charts, and resizable layout columns using Tailwind and Framer Motion.
-- **RAG Chat Workspace**: Ask natural language questions regarding generated briefs; retrieves matching context using local FAISS indexes and cites specific reports.
-- **Real-Time Log Streamer**: WebSocket connection manager streams progress messages from individual agents as they crawl and calculate.
-- **Local Fallback (Mock) Mode**: Runs seamlessly out-of-the-box using simulated indicators and template commentary if OpenAI API keys are not supplied.
-- **Portfolio & Watchlist Manager**: Records mock positions, evaluates aggregate portfolio returns, and computes weighted beta risk coefficients.
-
----
-
-## API Specifications
-
-All endpoints are prefixed with `/api` (port `8000`).
-
-| Route | Method | Description | Security |
-| :--- | :--- | :--- | :--- |
-| `/auth/register` | `POST` | Create a new analyst account and return a JWT token | Open |
-| `/auth/login` | `POST` | Verify credentials and return a JWT token | Open |
-| `/auth/me` | `GET` | Retrieve logged-in profile metrics | Protected (Bearer JWT) |
-| `/agents/run/{symbol}` | `POST` | Trigger background LangGraph workflow for symbol | Protected (Bearer JWT) |
-| `/agents/run/{run_id}` | `GET` | Retrieve progress percentages and logs for active run | Protected (Bearer JWT) |
-| `/reports` | `GET` | List all compiled research reports | Protected (Bearer JWT) |
-| `/reports/semantic-search`| `GET` | Query past reports using natural language semantic matching | Protected (Bearer JWT) |
-| `/reports/{id}` | `GET` | Retrieve complete details of a single report | Protected (Bearer JWT) |
-| `/reports/{id}/export/markdown`| `GET` | Export and download report in Markdown file format | Protected (Bearer JWT) |
-| `/watchlist` | `GET` | Get user stock watchlist symbols | Protected (Bearer JWT) |
-| `/watchlist/add` | `POST` | Save a new stock symbol to watchlist | Protected (Bearer JWT) |
-| `/portfolio` | `GET` | Retrieve user positions with current value and gain | Protected (Bearer JWT) |
-| `/portfolio/add` | `POST` | Add or update a transaction position holding | Protected (Bearer JWT) |
-| `/market/dashboard` | `GET` | Get index metrics, gainers, losers, and sector heatmap | Protected (Bearer JWT) |
+1.  **News Intelligence Agent**: Scrapes financial news headlines (Yahoo Finance RSS/Web), runs sentiment scoring (-100 to +100), and flags key market events.
+2.  **Financial Statement Agent**: Parses fundamentals, YoY revenue growth, profit/net margins, debt-to-equity leverage, and current liquidity ratios to calculate a health score (0-100).
+3.  **Technical Analysis Agent**: Fetches historical stock candle data via `yfinance`, calculates Simple Moving Averages, RSI (14-day), MACD, and Bollinger Bands to output support/resistance levels.
+4.  **Market Trend Agent**: Analyzes index rotation, beta volatility correlation, and industry sector momentum.
+5.  **Risk Assessment Agent**: Computes drawdown volatility, leverage risk coefficients, and outputs a three-tier stress warning (Low/Medium/High).
+6.  **Report Generator Agent**: Integrates individual agent scores, derives a consensus rating (BUY/HOLD/SELL), calculates confidence indices, and compiles a comprehensive Markdown brief.
 
 ---
 
-## Database Schemas
+## 📦 Tech Stack
 
-### Users Collection (`users`)
-```json
-{
-  "_id": "ObjectId",
-  "username": "analyst",
-  "email": "analyst@marketmind.ai",
-  "hashed_password": "bcrypt_hash_string",
-  "role": "admin",
-  "created_at": "ISODate"
-}
-```
-
-### Reports Collection (`reports`)
-```json
-{
-  "_id": "run_id_string",
-  "ticker": "AAPL",
-  "timestamp": "ISODate",
-  "overall_recommendation": "BUY",
-  "scores": {
-    "news_sentiment": 45.0,
-    "fundamental_score": 82.5,
-    "technical_score": 74.0,
-    "trend_score": 68.2,
-    "risk_score": 32.4,
-    "confidence_score": 86.5
-  },
-  "analysis_markdown": "# MarketMind AI Report...",
-  "price_at_analysis": 189.30,
-  "risk_meter": "LOW",
-  "trend_strength": "STRONG"
-}
-```
-
-### Portfolios Collection (`portfolio`)
-```json
-{
-  "user_id": "user_id_string",
-  "assets": [
-    {
-      "symbol": "AAPL",
-      "shares": 50,
-      "average_cost": 178.50
-    }
-  ]
-}
-```
+*   **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS, Zustand, Recharts, Framer Motion, WebSockets.
+*   **Backend**: FastAPI, Python 3.11+, LangGraph, FAISS vector search, Pydantic, Motor (Async MongoDB).
+*   **Cloud Infrastructure**: MongoDB Atlas (Database), Render (Backend hosting), Vercel (Frontend hosting).
 
 ---
 
-## Installation & Setup Instructions
-
-### Option 1: Local Manual Setup (Zero Docker Dependencies)
+## 💻 Installation & Local Manual Setup
 
 Ensure you have **Python 3.11+** and **Node.js 20+** installed.
 
-#### 1. Setup Backend
-1. Open a terminal in `backend/`.
-2. Install virtual environment and packages:
+### 1. Setup Backend
+1. Navigate to the backend folder:
+   ```bash
+   cd backend
+   ```
+2. Create and activate your virtual environment:
    ```bash
    python -m venv venv
-   .\venv\Scripts\activate # On Windows PowerShell
+   # On Windows:
+   .\venv\Scripts\activate
+   ```
+3. Install dependencies:
+   ```bash
    pip install -r requirements.txt
    ```
-3. Set environment variables (optional). Create a `.env` file:
+4. Create a `.env` file inside the `backend` folder:
    ```env
-   OPENAI_API_KEY=your_openai_key # If empty, mock mode executes automatically
+   MONGODB_URI=your_mongodb_connection_string
+   DATABASE_NAME=marketmind_ai
    ENV=development
+   USE_MOCK_AGENTS=true
    ```
-4. Run the API server:
+5. Run the API server:
    ```bash
-   python -m uvicorn app.main:app --reload --port 8000
+   python -m app.main
    ```
-   *Note: On startup, the backend automatically seeds the database with the user `analyst@marketmind.ai` (password: `password123`) and sample reports.*
 
-#### 2. Setup Frontend
-1. Open another terminal in `frontend/`.
-2. Install node dependencies:
+### 2. Setup Frontend
+1. Navigate to the frontend folder:
+   ```bash
+   cd ../frontend
+   ```
+2. Install node packages:
    ```bash
    npm install
    ```
-3. Run the Next.js dev server:
+3. Run the development server:
    ```bash
    npm run dev
    ```
-4. Open [http://localhost:3000](http://localhost:3000) in your browser. Click **Enter Workspace** and click **Fill Recruiter Demo** to log in instantly.
-
----
-
-### Option 2: Docker Compose Orchestration
-
-Ensure Docker Desktop is running.
-
-1. Navigate to the root directory containing `docker-compose.yml`.
-2. Run the build and start command:
-   ```bash
-   docker-compose up --build
-   ```
-3. Docker will download image layers and spin up MongoDB, Redis, FastAPI backend, Celery worker queue, and the Next.js client.
-4. Access the web client at [http://localhost:3000](http://localhost:3000).
+4. Open **[http://localhost:3000](http://localhost:3000)** in your browser!
