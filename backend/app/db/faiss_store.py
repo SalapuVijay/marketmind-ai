@@ -8,19 +8,24 @@ from app.core.config import settings
 logger = logging.getLogger("marketmind.vector_store")
 
 # Attempt imports, catch errors gracefully for Windows
-try:
-    import faiss
-    HAS_FAISS = True
-except ImportError:
-    HAS_FAISS = False
-    logger.warning("FAISS not installed or failed to import. Using native fallback vector index.")
+USE_LIGHTWEIGHT_RAG = os.getenv("USE_LIGHTWEIGHT_RAG", "false").lower() == "true"
 
-try:
-    from sentence_transformers import SentenceTransformer
-    HAS_TRANSFORMERS = True
-except ImportError:
-    HAS_TRANSFORMERS = False
-    logger.warning("sentence-transformers not installed. Using native TF-IDF vectorizer.")
+HAS_FAISS = False
+if not USE_LIGHTWEIGHT_RAG:
+    try:
+        import faiss
+        HAS_FAISS = True
+    except ImportError:
+        logger.warning("FAISS not installed or failed to import. Using native fallback vector index.")
+
+HAS_TRANSFORMERS = False
+if not USE_LIGHTWEIGHT_RAG:
+    try:
+        from sentence_transformers import SentenceTransformer
+        HAS_TRANSFORMERS = True
+    except ImportError:
+        logger.warning("sentence-transformers not installed. Using native TF-IDF vectorizer.")
+
 
 
 class NativeFallbackEmbedder:
