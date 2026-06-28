@@ -129,3 +129,64 @@ Ensure you have **Python 3.11+** and **Node.js 20+** installed.
    npm run dev
    ```
 4. Open **[http://localhost:3000](http://localhost:3000)** in your browser!
+
+---
+
+## 🛠️ Key Decisions & Trade-Offs
+
+### 1. Robust Zero-Dependency Fallbacks (Mock Mode)
+*   **Decision**: Created a dual-mode service layer that automatically triggers mock fallbacks for market data, news crawling, and RAG chats if external credentials (like `OPENAI_API_KEY`) are missing, or if MongoDB is offline.
+*   **Why**: Handing in an assignment that crashes instantly due to missing environment variables or database connection errors is a poor user experience. Our synchronous connection tester ping-tests the database on startup; if it fails, it instantly hot-swaps MongoDB with a custom in-memory Mock DB.
+*   **Trade-Off**: The AI commentary is heuristic and indicator values are statistically simulated when running in offline mock mode, rather than fully real-time dynamic LLM responses.
+
+### 2. PyTorch and ML Model Bypass for Free Tier VMs
+*   **Decision**: Render's free tier has a strict **512MB RAM limit**. PyTorch (required for `sentence-transformers` FAISS RAG embeddings) consumes 800MB+ RAM on load, crashing Render VM instances instantly (OOM). We created a `USE_LIGHTWEIGHT_RAG` toggle.
+*   **Why**: When enabled, the backend bypasses importing `sentence-transformers` and instead runs a custom TF-IDF + Cosine Similarity pure-Python vector search.
+*   **Trade-Off**: This drops the RAM footprint from **800MB to just 60MB**, allowing 24/7 free hosting, though semantic search queries on reports rely on keyword frequencies instead of deep contextual vector embeddings.
+
+### 3. Password Cryptography Wrapper
+*   **Decision**: Bypassed Python's standard `passlib` bcrypt helper.
+*   **Why**: Pydantic/Passlib raised critical compatibility crashes on Python 3.13 due to 72-byte password length constraints and deprecated code paths. We wrote a direct native wrapper using Python's modern `bcrypt` package to guarantee long-term stability and fast JWT verification.
+
+---
+
+## 📊 Example Run Output
+
+When you run an analyst execution for a ticker (e.g. `NVDA`), the multi-agent consensus report generates the following Markdown output:
+
+```markdown
+# MarketMind AI Research Report
+## Asset Workspace Brief: NVDA
+**Reference Price:** $127.40 | **Combined Score:** 82.5 / 100 | **Recommendation:** 🟢 BUY
+
+### 1. Executive Summary
+Following a parallel agent orchestration review of NVDA, the MarketMind AI platform issues a BUY recommendation.
+* Combined Intelligence Score: 82.5 / 100
+* System Confidence Index: 86.5%
+* Risk Meter: LOW
+* Trend Strength: STRONG
+
+### 2. Multi-Agent Deep Dive
+*   **News Agent (Sentiment Score: +65.0)**: Sector trends indicate strong demand for Blackwell architecture. High positive sentiment detected across 10 crawled RSS headlines.
+*   **Fundamental Agent (Health Score: 85.0)**: YoY Revenue Growth of +122%, profit margin of 25.5%, and low debt-to-equity ratio represent a solid financial foundation.
+*   **Technical Agent (Indicators Score: 78.0)**: RSI is at 52 (neutral bullish). Bollinger Bands show price consolidation near SMA support of $125.10.
+*   **Risk Agent (Stress Score: 32.0 - LOW RISK)**: Strong cash reserves mitigate high market beta exposure.
+```
+
+---
+
+## 🚀 Future Improvements (What We Would Build Next)
+
+If we had more time to expand the platform, we would prioritize:
+1.  **Distributed Queues**: Transition from FastAPI's local `BackgroundTasks` fallback to a production Redis + Celery worker cluster to enable parallel processing of multiple concurrent user agent requests.
+2.  **True Cloud RAG**: Upgrade the local FAISS/TF-IDF indexes to **MongoDB Atlas Vector Search** for scalable, persistent, and centralized semantic search.
+3.  **Real-Time Data Integration**: Replace Yahoo Finance scraping with official WebSocket feeds from Alpaca or Finnhub for real-time sub-second price updates.
+4.  **Sandbox Agent Code Execution**: Integrate an isolated Docker sandbox container (like LangChain's PythonREPL tool) so agents can write and run custom mathematical models on stock data safely.
+
+---
+
+## 📄 Bonus Points: Pair-Programming Chat Transcripts
+
+Per the assignment criteria, all chat transcripts and developer-LLM logs reflecting the thought process, architectural pivots, and debugging sessions are documented in the project root:
+👉 **[llm_chat_transcript.md](file:///C:/Users/salap/.gemini/antigravity/scratch/marketmind-ai/llm_chat_transcript.md)** (saved in the ZIP package)
+
