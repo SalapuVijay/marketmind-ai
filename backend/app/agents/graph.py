@@ -50,7 +50,7 @@ async def log_agent_progress(
         "data": log_entry
     })
     
-    # Update MongoDB run status
+    # Update MongoDB run status (keep status "running" until runner saves final report)
     try:
         db = get_db()
         await db["agent_runs"].update_one(
@@ -59,7 +59,7 @@ async def log_agent_progress(
                 "$push": {"logs": log_entry},
                 "$set": {
                     "progress_pct": progress_pct,
-                    "status": "completed" if progress_pct >= 100 else "running"
+                    "status": "failed" if status == "failed" else "running"
                 }
             },
             upsert=True
@@ -73,13 +73,12 @@ async def news_intelligence_agent(state: AgentState) -> Dict[str, Any]:
     run_id = state["run_id"]
     await log_agent_progress(run_id, "News Intelligence Agent", f"Fetching market headlines for {ticker}...", 10)
     
-    articles = FinancialNewsService.fetch_news(ticker)
+    articles = await asyncio.to_thread(FinancialNewsService.fetch_news, ticker)
     await log_agent_progress(run_id, "News Intelligence Agent", f"Analyzing sentiment of {len(articles)} articles...", 30)
     
     # Analyze Sentiment
     sentiments = []
     events = []
-    sectors = set()
     
     for article in articles:
         # Mock score fallback or basic analysis
@@ -102,7 +101,7 @@ async def news_intelligence_agent(state: AgentState) -> Dict[str, Any]:
     await log_agent_progress(run_id, "News Intelligence Agent", f"Average Market Sentiment: {avg_sentiment:+.1f}", 70)
     
     # Map sectors
-    fundamentals = MarketDataService.get_fundamental_data(ticker)
+    fundamentals = await asyncio.to_thread(MarketDataService.get_fundamental_data, ticker)
     sector = fundamentals.get("sector", "Technology")
     
     await log_agent_progress(run_id, "News Intelligence Agent", "Classification complete.", 100, "completed")
@@ -123,15 +122,14 @@ async def financial_statement_agent(state: AgentState) -> Dict[str, Any]:
     run_id = state["run_id"]
     await log_agent_progress(run_id, "Financial Statement Agent", f"Fetching financial sheets for {ticker}...", 10)
     
-    fundamentals = MarketDataService.get_fundamental_data(ticker)
+    fundamentals = await asyncio.to_thread(MarketDataService.get_fundamental_data, ticker)
     await log_agent_progress(run_id, "Financial Statement Agent", "Analyzing balance sheets and cash flows...", 40)
     
     # Calculate health score (0-100)
-    # Ratios
-    rev_growth = fundamentals["revenue_growth"]
-    margin = fundamentals["profit_margins"]
-    debt_equity = fundamentals["debt_to_equity"]
-    curr_ratio = fundamentals["current_ratio"]
+    rev_growth = fundamentals.get("revenue_growth") or 0.0
+    margin = fundamentals.get("profit_margins") or 0.0
+    debt_equity = fundamentals.get("debt_to_equity") or 0.0
+    curr_ratio = fundamentals.get("current_ratio") or 1.0
     
     # Score component calculations
     growth_score = min(100.0, max(0.0, rev_growth * 200 + 40)) # 10% growth -> 60 points
@@ -163,10 +161,10 @@ async def technical_analysis_agent(state: AgentState) -> Dict[str, Any]:
     run_id = state["run_id"]
     await log_agent_progress(run_id, "Technical Analysis Agent", f"Loading historical chart candles...", 15)
     
-    df = MarketDataService.get_historical_data(ticker)
+    df = await asyncio.to_thread(MarketDataService.get_historical_data, ticker)
     await log_agent_progress(run_id, "Technical Analysis Agent", "Calculating RSI, MACD, and Bollinger Bands...", 45)
     
-    indicators = MarketDataService.calculate_indicators(df)
+    indicators = await asyncio.to_thread(MarketDataService.calculate_indicators, df)
     
     # Determine Technical Score (0-100)
     rsi = indicators["rsi"]
@@ -209,9 +207,9 @@ async def market_trend_agent(state: AgentState) -> Dict[str, Any]:
     await log_agent_progress(run_id, "Market Trend Agent", f"Scanning global index rotation trends...", 20)
     
     # Let's assess beta and sector momentum
-    fundamentals = MarketDataService.get_fundamental_data(ticker)
-    sector = fundamentals.get("sector", "Technology")
-    beta = fundamentals.get("beta", 1.1)
+    fundamentals = await asyncio.to_thread(MarketDataService.get_fundamental_data, ticker)
+    sector = fundamentals.get("sector") or "Technology"
+    beta = fundamentals.get("beta") or 1.1
     
     # Mocking some sector returns
     sector_momentum = {
@@ -259,9 +257,9 @@ async def risk_assessment_agent(state: AgentState) -> Dict[str, Any]:
     run_id = state["run_id"]
     await log_agent_progress(run_id, "Risk Assessment Agent", f"Running stress tests on volatility parameters...", 15)
     
-    fundamentals = MarketDataService.get_fundamental_data(ticker)
-    beta = fundamentals.get("beta", 1.0)
-    debt_equity = fundamentals.get("debt_to_equity", 50.0)
+    fundamentals = await asyncio.to_thread(MarketDataService.get_fundamental_data, ticker)
+    beta = fundamentals.get("beta") or 1.0
+    debt_equity = fundamentals.get("debt_to_equity") or 50.0
     
     # Calculate Risk Score (0-100, where lower is better/less risky)
     # Volatility Risk (Beta)
@@ -331,7 +329,7 @@ async def report_generation_agent(state: AgentState) -> Dict[str, Any]:
     await log_agent_progress(run_id, "Report Generation Agent", f"Overall Asset Rating: {recommendation} (Score: {avg_score:.1f}/100, Confidence: {confidence_score:.1f}%)", 50)
     
     # Fetch price at analysis
-    price_df = MarketDataService.get_historical_data(ticker)
+    price_df = await asyncio.to_thread(MarketDataService.get_historical_data, ticker)
     price_now = float(price_df["Close"].iloc[-1]) if not price_df.empty else 150.00
     
     # Check if OpenAI is enabled and configure markdown

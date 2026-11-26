@@ -20,6 +20,7 @@ celery_app.conf.update(
     enable_utc=True,
 )
 
+
 async def execute_workflow(run_id: str, ticker: str):
     """Executes the agent state graph and updates database indexes."""
     initial_state = {
@@ -34,15 +35,15 @@ async def execute_workflow(run_id: str, ticker: str):
         "overall_recommendation": "HOLD",
         "scores": {},
         "logs": [],
-        "completed_agents": []
+        "completed_agents": [],
     }
-    
+
     try:
         db = get_db()
-        
+
         # Run graph
         result = await compiled_graph.ainvoke(initial_state)
-        
+
         # Retrieve final closing price from technical analysis
         price_now = 150.0
         try:
@@ -51,7 +52,7 @@ async def execute_workflow(run_id: str, ticker: str):
                 price_now = float(hist[-1]["Close"])
         except Exception:
             pass
-            
+
         # Create final Report Document
         report_doc = {
             "_id": run_id,
@@ -64,36 +65,61 @@ async def execute_workflow(run_id: str, ticker: str):
             "risk_meter": result["risk_data"]["risk_meter"],
             "trend_strength": result["trend_data"]["trend_strength"],
         }
-        
-        # Insert report and update run status
+
+        # Insert report and index vectors BEFORE marking run_id completed
         await db["reports"].insert_one(report_doc)
-        
-        # Vector Index for RAG
         vector_store.add_report(run_id, ticker, result["report_markdown"])
-        
+
+        await db["agent_runs"].update_one(
+            {"_id": run_id},
+            {
+                "$set": {
+                    "status": "completed",
+                    "progress_pct": 100,
+                    "report_id": run_id,
+                    "completed_at": datetime.utcnow(),
+                }
+            },
+            upsert=True,
+        )
+
         # Broadcast completed status
-        await ws_manager.broadcast_to_run(run_id, {
-            "type": "run_completed",
-            "report_id": run_id,
-            "ticker": ticker.upper()
-        })
+        await ws_manager.broadcast_to_run(
+            run_id,
+            {
+                "type": "run_completed",
+                "report_id": run_id,
+                "ticker": ticker.upper(),
+            },
+        )
         logger.info("Successfully finished execution of agent run %s for symbol %s", run_id, ticker)
-        
+
     except Exception as e:
         logger.error("Error executing agent workflow: %s", str(e))
         await log_agent_progress(run_id, "System", f"Workflow execution crashed: {str(e)}", 100, "failed")
-        await ws_manager.broadcast_to_run(run_id, {
-            "type": "run_failed",
-            "error": str(e)
-        })
+        try:
+            db = get_db()
+            await db["agent_runs"].update_one(
+                {"_id": run_id},
+                {"$set": {"status": "failed", "progress_pct": 100, "error": str(e)}},
+                upsert=True,
+            )
+        except Exception:
+            pass
+        await ws_manager.broadcast_to_run(
+            run_id,
+            {
+                "type": "run_failed",
+                "error": str(e),
+            },
+        )
+
 
 @celery_app.task(name="tasks.run_agents")
 def run_agents_celery_task(run_id: str, ticker: str):
     """Entry point for Celery Worker background process."""
     loop = asyncio.get_event_loop()
     if loop.is_running():
-        # Schedule in current running loop
         asyncio.ensure_future(execute_workflow(run_id, ticker))
     else:
-        # Synchronous context
         loop.run_until_complete(execute_workflow(run_id, ticker))

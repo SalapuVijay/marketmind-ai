@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useStore, Report, AgentLog } from "@/store/useStore";
+import { useStore, Report, AgentLog, API_BASE } from "@/store/useStore";
 import { 
   ResponsiveContainer, 
   AreaChart, 
@@ -117,7 +117,9 @@ export default function DashboardPage() {
       }
       if (e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        handleTriggerAnalysis(store.activeTicker);
+        if (!store.isAnalyzing) {
+          handleTriggerAnalysis(store.activeTicker);
+        }
       }
       if (e.altKey && e.key.toLowerCase() === "w") {
         e.preventDefault();
@@ -174,13 +176,12 @@ export default function DashboardPage() {
 
   const handleChatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatInput) return;
-    const userText = chatInput;
+    if (!chatInput.trim()) return;
+    const userText = chatInput.trim();
     setChatInput("");
     setChatHistory((c) => [...c, { sender: "user", text: userText }]);
     setChatLoading(true);
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
     try {
       const res = await fetch(`${API_BASE}/chat`, {
         method: "POST",
@@ -188,13 +189,20 @@ export default function DashboardPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${store.token}`
         },
-
         body: JSON.stringify({ ticker: store.activeTicker, query: userText })
       });
+      if (res.status === 401) {
+        store.logout();
+        return;
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "Chat request failed.");
+      }
       const data = await res.json();
-      setChatHistory((c) => [...c, { sender: "bot", text: data.response }]);
-    } catch (err) {
-      setChatHistory((c) => [...c, { sender: "bot", text: "Error: Failed to process chat context query." }]);
+      setChatHistory((c) => [...c, { sender: "bot", text: data.response || "No response received." }]);
+    } catch (err: any) {
+      setChatHistory((c) => [...c, { sender: "bot", text: `Error: ${err.message || "Failed to process chat context query."}` }]);
     } finally {
       setChatLoading(false);
     }
@@ -303,34 +311,31 @@ export default function DashboardPage() {
     { keys: ["Esc"], action: "Close Dialogs / Palettes" }
   ];
 
-  // AI Agent Exec Graph calculations based on progress percent
+  const agents = [
+    { name: "News Intelligence", backendName: "News Intelligence Agent", role: "Sentiment, key events, sector parsing" },
+    { name: "Financial Statement", backendName: "Financial Statement Agent", role: "Ratios, profit margin, growth metrics" },
+    { name: "Technical Analysis", backendName: "Technical Analysis Agent", role: "RSI, MACD signal overlays, BB lines" },
+    { name: "Market Trend", backendName: "Market Trend Agent", role: "Momentum tracking, beta risk indexing" },
+    { name: "Risk Assessment", backendName: "Risk Assessment Agent", role: "Leverage stress indicators" },
+    { name: "Report Synthesis", backendName: "Report Generation Agent", role: "LLM synthesis & vector indexing" }
+  ];
+
+  // AI Agent Exec Graph status per node derived directly from backend stream logs
   const getAgentNodeStatus = (nodeIdx: number) => {
-    const prog = store.analysisProgress;
-    const isRunning = store.isAnalyzing;
-    
-    if (!isRunning) return { label: "IDLE", color: "border-terminal-border text-terminal-textMuted bg-black/25" };
-    
-    const nodeThresholds = [20, 40, 60, 80, 95, 100];
-    const prevThreshold = nodeIdx === 0 ? 0 : nodeThresholds[nodeIdx - 1];
-    const nextThreshold = nodeThresholds[nodeIdx];
-    
-    if (prog >= nextThreshold) {
+    const agent = agents[nodeIdx];
+    const logsForAgent = store.agentLogs.filter((l) => l.agent_name === agent.backendName);
+
+    if (logsForAgent.some((l) => l.status === "completed" || l.progress_pct >= 100)) {
       return { label: "COMPLETED", color: "border-terminal-green text-terminal-green bg-terminal-active/10" };
-    } else if (prog > prevThreshold && prog < nextThreshold) {
+    }
+    if (logsForAgent.length > 0) {
       return { label: "RUNNING", color: "border-terminal-yellow text-terminal-yellow bg-black animate-pulse shadow-glow" };
-    } else {
+    }
+    if (store.isAnalyzing) {
       return { label: "PENDING", color: "border-terminal-border text-terminal-textMuted bg-black/20" };
     }
+    return { label: "IDLE", color: "border-terminal-border text-terminal-textMuted bg-black/25" };
   };
-
-  const agents = [
-    { name: "News Intelligence", role: "Sentiment, key events, sector parsing" },
-    { name: "Financial Statement", role: "Ratios, profit margin, growth metrics" },
-    { name: "Technical Analysis", role: "RSI, MACD signal overlays, BB lines" },
-    { name: "Market Trend", role: "Momentum tracking, beta risk indexing" },
-    { name: "Risk Assessment", role: "Leverage stress indicators" },
-    { name: "Report Synthesis", role: "LLM synthesis & vector indexing" }
-  ];
 
   return (
     <div className="min-h-screen bg-black text-white selection:bg-terminal-green selection:text-black text-xs font-mono select-none">
@@ -426,7 +431,7 @@ export default function DashboardPage() {
                   <div 
                     key={symbol}
                     onClick={() => store.setActiveTicker(symbol)}
-                    className={`flex justify-between items-center px-2 py-1.5 rounded cursor-pointer transition-colors ${store.activeTicker === symbol ? "bg-terminal-active text-terminal-green border-l-2 border-terminal-green" : "hover:bg-terminal-panel"}`}
+                    className={`group flex justify-between items-center px-2 py-1.5 rounded cursor-pointer transition-colors ${store.activeTicker === symbol ? "bg-terminal-active text-terminal-green border-l-2 border-terminal-green" : "hover:bg-terminal-panel"}`}
                   >
                     <span className="font-bold">{symbol}</span>
                     <button 
@@ -434,7 +439,7 @@ export default function DashboardPage() {
                         e.stopPropagation();
                         handleRemoveFromWatchlist(symbol);
                       }}
-                      className="text-terminal-textMuted hover:text-terminal-red p-0.5 rounded opacity-0 hover:opacity-100 transition-opacity"
+                      className="text-terminal-textMuted hover:text-terminal-red p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

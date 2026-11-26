@@ -6,8 +6,8 @@ MarketMind AI is a full-stack, Multi-Agent Autonomous Investment & Trend Researc
 
 ### 🌐 Live Production Links
 *   **Live Workstation (Frontend)**: [https://marketmind-ai-one.vercel.app](https://marketmind-ai-one.vercel.app)
-*   **API Service Engine (Backend)**: [https://marketmind-ai.onrender.com](https://marketmind-ai.onrender.com)
-*   **Database Cloud (MongoDB Atlas)**: Integrated & Synced
+*   **API Service Engine (Backend)**: [https://marketmind-ai-7i2h.onrender.com](https://marketmind-ai-7i2h.onrender.com)
+*   **Database Cloud (MongoDB Atlas)**: Integrated & Synced (with automatic In-Memory fallback)
 
 ---
 

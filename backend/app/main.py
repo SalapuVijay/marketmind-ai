@@ -52,7 +52,17 @@ def read_root():
     return {
         "status": "online",
         "project": settings.PROJECT_NAME,
+        "db_mode": db_manager.mode,
         "docs": "/docs"
+    }
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "project": settings.PROJECT_NAME,
+        "db_mode": db_manager.mode,
+        "mock_agents": settings.USE_MOCK_AGENTS,
     }
 
 if __name__ == "__main__":

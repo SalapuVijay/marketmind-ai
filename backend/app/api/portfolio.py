@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Dict, Any
 from app.db.mongodb import get_db
@@ -28,7 +29,7 @@ async def get_portfolio(
         
         # Fetch current price
         try:
-            df = MarketDataService.get_historical_data(symbol, period="1d")
+            df = await asyncio.to_thread(MarketDataService.get_historical_data, symbol, "1d")
             current_price = float(df["Close"].iloc[-1]) if not df.empty else avg_cost
         except Exception:
             current_price = avg_cost
@@ -138,7 +139,7 @@ async def get_portfolio_summary(
         
         # Grab beta
         try:
-            fund = MarketDataService.get_fundamental_data(item["symbol"])
+            fund = await asyncio.to_thread(MarketDataService.get_fundamental_data, item["symbol"])
             beta = fund.get("beta", 1.0)
         except Exception:
             beta = 1.0
